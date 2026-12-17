@@ -5,7 +5,8 @@
 # integration is copied into the Home Assistant source tree of the hassfest
 # image, where every rule and its code checks apply.
 set -eu
-domain=$(basename custom_components/*/)
+manifest=$(ls custom_components/*/manifest.json)
+domain=$(basename "$(dirname "$manifest")")
 exec docker run --rm \
     -v "$PWD/custom_components/$domain:/integration:ro" \
     --entrypoint sh ghcr.io/home-assistant/hassfest:latest -c "
