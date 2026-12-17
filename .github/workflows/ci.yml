@@ -24,13 +24,20 @@ jobs:
       - name: Types
         run: .venv/bin/python -m mypy
       - name: Tests
-        run: .venv/bin/python -m pytest -q --cov=custom_components/sncf_opendata --cov-report=term-missing
+        run: .venv/bin/python -m pytest -q --cov=custom_components/sncf_opendata --cov-report=term-missing --cov-fail-under=95
 
   hassfest:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: home-assistant/actions/hassfest@master
+
+  quality-scale:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate quality_scale.yaml with hassfest's core rules
+        run: script/check-quality-scale.sh
 
   hacs:
     runs-on: ubuntu-latest
