@@ -8,7 +8,6 @@ from typing import Any, override
 
 import aiohttp
 from homeassistant.config_entries import (
-    ConfigEntry,
     ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
@@ -61,7 +60,7 @@ from .const import (
     URL_GTFS_RT_TRIP_UPDATES,
     WEEKDAYS,
 )
-from .coordinator import SncfRuntimeData
+from .coordinator import SncfConfigEntry, SncfRuntimeData
 from .gtfs_realtime import RealtimeFormatError, parse_trip_updates
 from .gtfs_static import StaticIndex, Station
 
@@ -95,7 +94,7 @@ class SncfOpenDataConfigFlow(ConfigFlow, domain=DOMAIN):
     @callback
     @override
     def async_get_supported_subentry_types(
-        cls, config_entry: ConfigEntry
+        cls, config_entry: SncfConfigEntry
     ) -> dict[str, type[ConfigSubentryFlow]]:
         """Return the subentries of the integration."""
         return {SUBENTRY_TYPE_ROUTE: RouteSubentryFlow}
@@ -103,7 +102,7 @@ class SncfOpenDataConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     @override
-    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+    def async_get_options_flow(config_entry: SncfConfigEntry) -> OptionsFlow:
         """Return the options flow."""
         return SncfOptionsFlow()
 

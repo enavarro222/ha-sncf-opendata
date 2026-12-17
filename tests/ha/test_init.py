@@ -9,7 +9,7 @@ from typing import Any
 
 from aiohttp import ClientError
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntryState, ConfigSubentryData
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -20,10 +20,14 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
+from custom_components.sncf_opendata.binary_sensor import DisruptionBinarySensor
 from custom_components.sncf_opendata.const import (
+    CONF_PLATFORMS,
+    CONF_REALTIME_INTERVAL,
     DOMAIN,
     STORAGE_KEY,
     STORAGE_VERSION,
+    SUBENTRY_TYPE_ROUTE,
     URL_GTFS_RT_TRIP_UPDATES,
     URL_GTFS_STATIC,
     URL_PLATFORM_BOARD,
@@ -31,9 +35,10 @@ from custom_components.sncf_opendata.const import (
 from custom_components.sncf_opendata.diagnostics import (
     async_get_config_entry_diagnostics,
 )
+from custom_components.sncf_opendata.sensor import NextDepartureSensor
 from tests.builders import A, RtTrip, StopTime, trip_id
 
-from .conftest import ETAG, Feeds, paris
+from .conftest import ETAG, Feeds, paris, route_data
 
 
 def entity_id(
@@ -367,3 +372,61 @@ async def test_diagnostics(
     assert route["weekdays"] == [0, 1, 2, 3, 4]
     (snapshot,) = diagnostics["snapshots"].values()
     assert len(snapshot["departures"]) == 3
+
+
+async def test_other_subentry_types_are_ignored(
+    hass: HomeAssistant, feeds: Feeds, at_16h: FrozenDateTimeFactory
+) -> None:
+    """Only route subentries get entities; the feed entity belongs to the entry."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="SNCF Open Data",
+        data={},
+        options={CONF_REALTIME_INTERVAL: 120, CONF_PLATFORMS: False},
+        subentries_data=[
+            ConfigSubentryData(
+                data=route_data(),
+                subentry_type=SUBENTRY_TYPE_ROUTE,
+                title="Retour",
+                unique_id="route-1",
+            ),
+            ConfigSubentryData(
+                data={}, subentry_type="other", title="Other", unique_id="other-1"
+            ),
+        ],
+    )
+    entry.add_to_hass(hass)
+    await setup(hass, entry)
+    entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    route_id = next(
+        s for s, sub in entry.subentries.items() if sub.subentry_type == "route"
+    )
+    assert sorted(e.unique_id for e in entities) == sorted(
+        [
+            f"{route_id}_next_departure",
+            f"{route_id}_disruption",
+            f"{route_id}_train_update",
+            f"{entry.entry_id}_realtime_feed",
+        ]
+    )
+
+
+async def test_route_without_data(
+    hass: HomeAssistant,
+    feeds: Feeds,
+    at_16h: FrozenDateTimeFactory,
+    make_entry: Callable[..., MockConfigEntry],
+) -> None:
+    """A route the coordinator has no data for reads as unknown, not as an error."""
+    entry = make_entry()
+    await setup(hass, entry)
+    coordinator = entry.runtime_data.coordinator
+    subentry = next(iter(entry.subentries.values()))
+    coordinator.data = {}
+    sensor = NextDepartureSensor(coordinator, subentry)
+    disruption = DisruptionBinarySensor(coordinator, subentry)
+    assert not sensor.available
+    assert sensor.native_value is None
+    assert sensor.extra_state_attributes is None
+    assert disruption.is_on is None
+    assert disruption.extra_state_attributes == {"cancelled": [], "delayed": []}

@@ -1,0 +1,112 @@
+# Home Assistant Integration Quality Scale, rule by rule.
+# https://contributors.home-assistant.io/core/quality-scale/rules/
+rules:
+  # Bronze
+  action-setup:
+    status: exempt
+    comment: The integration provides no actions.
+  appropriate-polling:
+    status: done
+    comment: >-
+      Realtime data is polled only around the route windows (user-set, 60–900 s,
+      default 120 s); the timetable is checked every 12 hours with ETag.
+  brands:
+    status: done
+    comment: The icon ships in the integration's brand folder.
+  common-modules: done
+  config-flow: done
+  config-flow-test-coverage: done
+  dependency-transparency: done
+  docs-actions:
+    status: exempt
+    comment: The integration provides no actions.
+  docs-conditions:
+    status: exempt
+    comment: The integration provides no conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: The integration provides no triggers (train changes come as event entities).
+  entity-event-setup:
+    status: done
+    comment: Entities only listen to the coordinator, through CoordinatorEntity.
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup: done
+  unique-config-entry:
+    status: done
+    comment: Single config entry; routes are subentries, checked for duplicates.
+
+  # Silver
+  action-exceptions:
+    status: exempt
+    comment: The integration provides no actions.
+  config-entry-unloading: done
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates: done
+  reauthentication-flow:
+    status: exempt
+    comment: The SNCF open data needs no account or key.
+  test-coverage: done
+
+  # Gold
+  devices:
+    status: done
+    comment: Each route is a service device; the feed entity belongs to the entry.
+  diagnostics: done
+  discovery:
+    status: exempt
+    comment: A cloud data feed, with nothing to discover on the network.
+  discovery-update-info:
+    status: exempt
+    comment: A cloud data feed, with nothing to discover on the network.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices:
+    status: exempt
+    comment: A cloud data feed, not a device.
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: done
+    comment: Adding a route subentry reloads the entry, which adds its device.
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default:
+    status: exempt
+    comment: Every entity is a primary one; there is no rarely used entity.
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow:
+    status: exempt
+    comment: >-
+      The entry itself has no setup fields. Its settings are options, and each
+      route subentry has its own reconfigure step.
+  repair-issues:
+    status: exempt
+    comment: >-
+      No problem can be fixed by the user: feed outages recover by themselves and
+      are shown by the realtime feed entity.
+  stale-devices:
+    status: done
+    comment: A route device is tied to its subentry and removed with it.
+
+  # Platinum
+  async-dependency:
+    status: done
+    comment: >-
+      All I/O uses Home Assistant's aiohttp session; the only library,
+      gtfs-realtime-bindings, just decodes protobuf messages.
+  inject-websession: done
+  strict-typing: done

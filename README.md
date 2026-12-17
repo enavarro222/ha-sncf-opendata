@@ -16,6 +16,16 @@ et messages de perturbation. **Aucun compte ni clé API** n'est nécessaire.
 - Téléchargements limités : le temps réel n'est consulté qu'autour des plages
   horaires de vos trajets.
 
+## À quoi ça sert
+
+- Recevoir sur son téléphone, avant de partir, les retards et suppressions des
+  trains que l'on prend d'habitude.
+- Afficher le prochain train et son retard sur un tableau de bord ou un
+  écran près de la porte.
+- Être prévenu d'un changement de voie en gare.
+- Allumer une lumière rouge les jours où un train du trajet est supprimé.
+- Choisir entre deux gares d'arrivée selon le premier train qui circule.
+
 ## Installation
 
 Home Assistant **2026.10** ou plus récent.
@@ -141,6 +151,18 @@ oubliées au bout de 15 minutes plutôt que montrées périmées, un seul messag
 dans le journal quand la source tombe et quand elle revient. Les voies sont en
 général affichées peu avant le départ.
 
+## Mise à jour des données
+
+- **Horaires théoriques** : vérifiés toutes les 12 heures. Ils ne sont
+  retéléchargés que s'ils ont changé côté SNCF (environ 6 Mo).
+- **Temps réel** (retards, suppressions) : toutes les 120 s par défaut (option
+  de 60 à 900 s), seulement pendant les plages des trajets, d'une heure avant
+  jusqu'à 30 minutes après. En dehors, l'intégration se contente de recalculer
+  toutes les 10 minutes, sans téléchargement.
+- **Messages de perturbation** : toutes les 10 minutes pendant les plages.
+- **Voies** (option) : à chaque mise à jour temps réel, pour les gares de
+  départ des trajets ; une voie non confirmée depuis 15 minutes est oubliée.
+
 ## Limites connues
 
 - La SNCF ne garantit pas une couverture temps réel complète des TER. Un train
@@ -151,6 +173,37 @@ général affichées peu avant le départ.
 - Les voies ne concernent que les trains.
 - Une plage horaire ne peut pas passer minuit.
 - Les flux temps réel sont ignorés s'ils datent de plus de 10 minutes.
+
+## Dépannage
+
+- **Le capteur reste à « inconnu »** : aucun train ne circule dans la plage du
+  trajet ce jour-là (jour non coché, plage passée, ou pas de train direct).
+  Vérifiez l'attribut `trains` et la plage dans la configuration du trajet.
+- **Les trains sont en `scheduled` et jamais « à l'heure »** : l'entité
+  `binary_sensor.sncf_open_data_flux_temps_reel` est-elle `on` ? Sinon le flux
+  temps réel ne répond pas ou date de plus de 10 minutes ; l'intégration
+  revient d'elle-même quand il repart. Si elle est `on`, la SNCF ne publie pas
+  de temps réel pour ce train.
+- **Pas de voie** : les voies ne sont connues que peu avant le départ, et la
+  source peut être indisponible (un message dans le journal quand elle tombe
+  et quand elle revient).
+- **L'intégration ne démarre pas** (« Les horaires SNCF n'ont pas pu être
+  téléchargés ») : le premier téléchargement des horaires a échoué et il n'y a
+  pas encore de copie en cache. Home Assistant réessaie tout seul ; vérifiez
+  que Home Assistant accède à `www.data.gouv.fr` et
+  `proxy.transport.data.gouv.fr`.
+- Pour un rapport de bug, joignez les **diagnostics** (menu ⋮ de
+  l'intégration → Télécharger les diagnostics) et le journal avec
+  `custom_components.sncf_opendata: debug`.
+
+## Désinstallation
+
+1. **Paramètres → Appareils et services → SNCF Open Data**, menu ⋮,
+   **Supprimer**. Les horaires gardés en cache sont effacés avec
+   l'intégration.
+2. Dans HACS, désinstallez **SNCF Open Data** (ou supprimez le dossier
+   `custom_components/sncf_opendata`), puis redémarrez Home Assistant.
+3. Pensez aux automatisations qui utilisaient ses entités ou ses événements.
 
 ## Données
 
@@ -167,8 +220,15 @@ Python 3.14 et [uv](https://docs.astral.sh/uv/) :
 
 ```sh
 make venv    # environnement avec Home Assistant et les outils de test
-make check   # ruff, mypy strict, tests avec couverture
+make check   # ruff, mypy strict, tests (couverture ≥ 95 %), échelle de qualité
 ```
+
+L'intégration vise le niveau **Platinum** de l'[échelle de qualité de Home
+Assistant](https://contributors.home-assistant.io/core/quality-scale/) :
+`custom_components/sncf_opendata/quality_scale.yaml` dit, règle par règle, ce
+qui est fait ou pourquoi une règle ne s'applique pas.
+`script/check-quality-scale.sh` le valide avec les règles de hassfest pour
+les intégrations du cœur (Docker nécessaire).
 
 `tests/unit` teste le cœur sans Home Assistant (horaires, temps réel,
 fusion, détection des changements, voies), dont des tests de non-régression sur
