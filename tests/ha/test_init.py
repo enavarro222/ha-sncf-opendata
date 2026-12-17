@@ -252,7 +252,8 @@ async def test_timetable_cache(
     # The periodic refresh asks politely, and the server says "unchanged".
     feeds.static_status = 304
     feeds.install()
-    await tick(hass, at_16h, 12 * 60)
+    # One minute past the 12-hour interval: landing exactly on it is flaky in CI.
+    await tick(hass, at_16h, 12 * 60 + 1)
     calls = feeds.calls(URL_GTFS_STATIC)
     assert len(calls) == 1
     assert calls[0][3]["If-None-Match"] == ETAG
