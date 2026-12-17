@@ -71,7 +71,8 @@ Le nom exact des entités dépend de la langue de Home Assistant.
 
 Chaque train de l'attribut `trains` (et chaque événement) contient :
 `number`, `mode`, `origin`, `destination`, `destinations` (toutes les gares
-d'arrivée desservies), `terminus`, `scheduled_departure`,
+d'arrivée desservies), `arrivals` (pour chacune : `station`, `scheduled`,
+`expected`), `terminus`, `scheduled_departure`,
 `expected_departure`, `scheduled_arrival`, `expected_arrival`, `delay`
 (minutes), `status` (`on_time`, `delayed`, `cancelled` ou `scheduled` quand
 aucune information temps réel n'est disponible), `realtime`, `added`,

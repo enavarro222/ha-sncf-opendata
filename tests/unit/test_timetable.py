@@ -103,6 +103,13 @@ def test_without_realtime(index: StaticIndex) -> None:
         "Rabastens - Couffouleux",
     ]
     assert albi.as_dict(snapshot.station_names)["terminus"] == "Albi Ville"
+    arrivals = albi.as_dict(snapshot.station_names)["arrivals"]
+    assert [a["station"] for a in arrivals] == [
+        "Saint-Sulpice",
+        "Rabastens - Couffouleux",
+    ]
+    assert all(a["scheduled"] == a["expected"] for a in arrivals)
+    assert arrivals[0]["scheduled"] < arrivals[1]["scheduled"]
     assert snapshot.next_departure(now).number == "872410"
 
 
@@ -132,6 +139,11 @@ def test_on_time_and_delayed(index: StaticIndex) -> None:
     assert albi.delay == 8
     assert albi.expected_departure == at("17:18")
     assert albi.expected_arrival == at("17:44")
+    # Rabastens has no update of its own: the delay at Saint-Sulpice carries on.
+    (b, _, b_expected), (c, c_planned, c_expected) = albi.arrivals
+    assert (b, b_expected) == (B, at("17:44"))
+    assert c == C
+    assert c_expected - c_planned == timedelta(minutes=8)
     assert snapshot.realtime_timestamp == updates.timestamp
 
 

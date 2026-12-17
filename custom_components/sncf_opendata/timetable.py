@@ -93,6 +93,8 @@ class Departure:
     alerts: list[str] = field(default_factory=list)
     # Every configured destination this train serves, in calling order.
     destinations: list[str] = field(default_factory=list)
+    # The arrival at each of them: (uic, scheduled, expected), same order.
+    arrivals: list[tuple[str, datetime, datetime]] = field(default_factory=list)
 
     @property
     def key(self) -> str:
@@ -119,6 +121,14 @@ class Departure:
             "origin": names.get(self.origin_uic, self.origin_uic),
             "destination": names.get(self.destination_uic, self.destination_uic),
             "destinations": [names.get(uic, uic) for uic in self.destinations],
+            "arrivals": [
+                {
+                    "station": names.get(uic, uic),
+                    "scheduled": local_iso(scheduled),
+                    "expected": local_iso(expected),
+                }
+                for uic, scheduled, expected in self.arrivals
+            ],
             "terminus": names.get(self.terminus_uic, self.terminus_uic)
             if self.terminus_uic
             else None,
@@ -222,6 +232,7 @@ def merge_departure(
         expected_arrival=scheduled.scheduled_arrival,
         status=TrainStatus.SCHEDULED,
         destinations=[uic for uic, _ in scheduled.destinations],
+        arrivals=[(uic, arr, arr) for uic, arr in scheduled.destinations],
     )
     if updates is None:
         return departure
@@ -249,6 +260,7 @@ def merge_departure(
         return departure
     destination, arrival = served[0]
     departure.destinations = [uic for uic, _ in served]
+    departure.arrivals = [(uic, arr, arr) for uic, arr in served]
     departure.destination_uic = destination
     departure.scheduled_arrival = arrival
     departure.expected_arrival = arrival
@@ -260,9 +272,10 @@ def merge_departure(
         departure.realtime = False
         return departure
     departure.expected_departure = expected
-    expected_arrival = _expected(trip, destination, arrival, False)
-    if expected_arrival is not None:
-        departure.expected_arrival = expected_arrival
+    departure.arrivals = [
+        (uic, arr, _expected(trip, uic, arr, False) or arr) for uic, arr in served
+    ]
+    departure.expected_arrival = departure.arrivals[0][2]
     departure.status = _status(expected, scheduled.scheduled_departure)
     return departure
 
@@ -351,9 +364,23 @@ def realtime_only_departures(
                 added=not is_cancelled,
                 cancel_reason=CancelReason.TRAIN_CANCELLED if is_cancelled else None,
                 destinations=[s.uic for s in served],
+                arrivals=[
+                    _realtime_arrival(s, scheduled_departure, is_cancelled)
+                    for s in served
+                ],
             )
         )
     return result
+
+
+def _realtime_arrival(
+    stop: StopUpdate, fallback: datetime, cancelled: bool
+) -> tuple[str, datetime, datetime]:
+    planned = stop.scheduled_time()
+    scheduled = _ts(planned) if planned else fallback
+    if cancelled:
+        return stop.uic, scheduled, scheduled
+    return stop.uic, scheduled, _time_of(stop, scheduled, False) or scheduled
 
 
 @dataclass(slots=True)
